@@ -8,6 +8,32 @@ import { Zinix, ZinixApiError, ZinixNetworkError, ZinixTimeoutError, ZinixAbortE
 const ID = '00000000-0000-4000-8000-000000000001';
 const KEY = 'fake-api-key-for-offline-tests';
 
+test('onboarding creates, reads, edits and requests banks using the same credential', async () => {
+  const company = { id: ID, cnpj: '11222333000181', legal_name: 'Synthetic company', status: 'active', is_primary: false, banks: [] };
+  const schema = { code: 'bradesco', name: 'Bradesco', fields: [{ key: 'senha', sensitive: true }] };
+  const bank = { code: 'bradesco', status: 'pending', enabled_for_simulation: false, has_secret: true, configured_secret_fields: ['senha'] };
+  const { sdk, calls } = client(...[schema, company, company, company, bank, null].map(data => response({ data })));
+  assert.deepEqual((await sdk.banks.configurationSchema('bradesco')).data, schema);
+  assert.deepEqual((await sdk.legalEntities.create({ cnpj: company.cnpj, legal_name: company.legal_name })).data, company);
+  assert.deepEqual((await sdk.legalEntities.get(ID)).data, company);
+  assert.deepEqual((await sdk.legalEntities.update(ID, { phone: '11900000000' })).data, company);
+  assert.deepEqual((await sdk.legalEntities.saveBank(ID, 'bradesco', { requested: true, secrets: { senha: 'synthetic-password' } })).data, bank);
+  assert.equal((await sdk.legalEntities.saveBank(ID, 'bradesco', { requested: false })).data, null);
+  assert.deepEqual(calls.map(c => c.init.method), ['GET', 'POST', 'GET', 'PATCH', 'PUT', 'PUT']);
+  assert.ok(calls.every(c => c.init.headers.Authorization === `Bearer ${KEY}`));
+  assert.equal(JSON.parse(calls[4].init.body).secrets.senha, 'synthetic-password');
+  assert.ok(calls[0].url.endsWith('/banks/bradesco/configuration-schema'));
+  assert.equal(new URL(calls[4].url).pathname, `/v1/legal-entities/${ID}/banks/bradesco`);
+});
+
+test('onboarding rejects unsafe paths and never retries credential writes', async () => {
+  const { sdk, calls } = client(response({ error: { code: 'conflict', message: 'Conflito.' } }, 409));
+  assert.throws(() => sdk.banks.configurationSchema('../bank'), ZinixValidationError);
+  assert.throws(() => sdk.legalEntities.saveBank(ID, 'bradesco?token=secret', {}), ZinixValidationError);
+  await assert.rejects(sdk.legalEntities.saveBank(ID, 'bradesco', { secrets: { senha: 'synthetic-password' } }), e => e instanceof ZinixApiError && e.code === 'conflict' && !String(e).includes('synthetic-password'));
+  assert.equal(calls.length, 1);
+});
+
 test('bank catalog lists unconnected choices and CNPJ connection states', async () => {
   const global = [{ code: 'bv', name: 'BV' }, { code: 'kuna', name: 'Kuna' }];
   const selected = global.map((bank, i) => ({ ...bank, configured: i === 0, status: i === 0 ? 'active' : 'not_configured', enabled_for_simulation: i === 0 }));

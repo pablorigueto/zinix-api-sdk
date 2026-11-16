@@ -13,6 +13,10 @@ function uuid(value: string): string {
   if (typeof value !== 'string' || !UUID.test(value)) throw new ZinixValidationError('UUID inválido.');
   return value;
 }
+function bankCode(value: string): string {
+  if (typeof value !== 'string' || !/^[a-z0-9_-]{1,64}$/.test(value)) throw new ZinixValidationError('Código de banco inválido.');
+  return value;
+}
 function positive(value: number, name: string): number {
   if (!Number.isSafeInteger(value) || value < 1 || value > 2_147_483_647) throw new ZinixValidationError(`${name} inválido.`);
   return value;
@@ -59,12 +63,17 @@ export class Zinix {
   }
 
   readonly banks = {
+    configurationSchema: (code: string, options?: T.RequestOptions) => this.#request<T.BankConfigurationSchema>('GET', `/banks/${bankCode(code)}/configuration-schema`, options, undefined, undefined, true),
     list: (query: T.BankCatalogQuery = {}, options?: T.RequestOptions) => {
       if (query.legal_entity_id !== undefined) uuid(query.legal_entity_id);
       return this.#request<T.AvailableBank[]>('GET', this.#path('/banks', { legal_entity_id: query.legal_entity_id }), options, undefined, undefined, true);
     },
   };
   readonly legalEntities = {
+    create: (payload: T.LegalEntityCreate, options?: T.RequestOptions) => this.#request<T.LegalEntityDetails>('POST', '/legal-entities', options, payload, undefined, true),
+    get: (id: string, options?: T.RequestOptions) => this.#request<T.LegalEntityDetails>('GET', `/legal-entities/${uuid(id)}`, options, undefined, undefined, true),
+    update: (id: string, payload: T.LegalEntityUpdate, options?: T.RequestOptions) => this.#request<T.LegalEntityDetails>('PATCH', `/legal-entities/${uuid(id)}`, options, payload, undefined, true),
+    saveBank: (id: string, code: string, payload: T.BankSettingsInput, options?: T.RequestOptions) => this.#request<T.BankSettings | null>('PUT', `/legal-entities/${uuid(id)}/banks/${bankCode(code)}`, options, payload, undefined, true),
     list: (options?: T.RequestOptions) => this.#request<T.LegalEntity[]>('GET', '/legal-entities', options, undefined, undefined, true),
     banks: (id: string, options?: T.RequestOptions) => this.#request<T.Bank[]>('GET', `/legal-entities/${uuid(id)}/banks`, options, undefined, undefined, true),
     bankStatus: (id: string, options?: T.RequestOptions) => this.#request<T.BankHealth[]>('GET', `/legal-entities/${uuid(id)}/banks/status`, options, undefined, undefined, true),
@@ -132,7 +141,7 @@ export class Zinix {
     return params.size ? `${path}?${params}` : path;
   }
 
-  async #request<R>(method: 'GET' | 'POST', path: string, options: T.RequestOptions = {}, body?: T.SimulationRequest, key?: string, unwrap = false): Promise<T.ZinixResponse<R>> {
+  async #request<R>(method: 'GET' | 'POST' | 'PATCH' | 'PUT', path: string, options: T.RequestOptions = {}, body?: T.SimulationRequest | T.LegalEntityCreate | T.LegalEntityUpdate | T.BankSettingsInput, key?: string, unwrap = false): Promise<T.ZinixResponse<R>> {
     if (options.signal?.aborted) throw new ZinixAbortError('Requisição cancelada.');
     const timeout = positive(options.timeoutMs ?? this.#timeout, 'timeoutMs');
     const controller = new AbortController();
@@ -154,7 +163,9 @@ export class Zinix {
         text = await response.text();
       } catch {
         if (options.signal?.aborted) throw new ZinixAbortError('Requisição cancelada.');
-        if (timedOut) throw new ZinixTimeoutError('Tempo de resposta excedido. Não crie outra operação; reutilize a mesma chave de idempotência.');
+        if (timedOut) throw new ZinixTimeoutError(path.startsWith('/legal-entities') || path.startsWith('/banks')
+          ? 'Tempo de resposta excedido. Consulte o cadastro antes de reenviar os dados.'
+          : 'Tempo de resposta excedido. Não crie outra operação; reutilize a mesma chave de idempotência.');
         // Do not attach fetch errors: custom transports can include headers/payloads.
         throw new ZinixNetworkError('Não foi possível acessar a API Zinix. A operação não foi reenviada.');
       }
@@ -182,7 +193,9 @@ export class Zinix {
       }
       if (!record(decoded) || (unwrap && !('data' in decoded))) throw new ZinixProtocolError('Resposta JSON inesperada da API Zinix.');
       const data = unwrap ? decoded.data : decoded;
-      if ((path.split('?')[0] === '/banks' || path.startsWith('/legal-entities') || path.startsWith('/vehicles/')) && !Array.isArray(data)) throw new ZinixProtocolError('Lista esperada na resposta da API Zinix.');
+      const pathname = path.split('?')[0] ?? path;
+      const listExpected = method === 'GET' && (pathname === '/banks' || pathname === '/legal-entities' || /^\/legal-entities\/[^/]+\/banks(?:\/status)?$/.test(pathname) || pathname.startsWith('/vehicles/'));
+      if (listExpected && !Array.isArray(data)) throw new ZinixProtocolError('Lista esperada na resposta da API Zinix.');
       const simulationPage = method === 'GET' && path.split('?')[0] === '/simulations';
       if (simulationPage && (!record(data) || !Array.isArray(data.data) || !record(data.pagination) || typeof data.pagination.has_more !== 'boolean' || !data.data.every(item => record(item) && typeof item.id === 'string' && UUID.test(item.id) && statuses.has(String(item.status))))) throw new ZinixProtocolError('Página de simulações inválida.');
       if (path.startsWith('/simulations') && !simulationPage && (!record(data) || typeof data.id !== 'string' || !UUID.test(data.id) || !statuses.has(String(data.status)))) throw new ZinixProtocolError('Resposta de simulação inválida.');

@@ -23,7 +23,7 @@ npm test
 npm pack
 
 # No backend consumidor, usando o arquivo gerado:
-npm install ../zinix-api-sdk/zinix-sdk-0.3.1.tgz
+npm install ../zinix-api-sdk/zinix-sdk-0.4.0.tgz
 ```
 
 ## Cliente
@@ -45,6 +45,61 @@ Cada método retorna `{ data, meta }`. Listas e consultas que a API envolve em
 `retryAfterMs`, ETag e limites de requisições, quando enviados pela API.
 
 ## Mais de um CNPJ na mesma integração
+
+### Cadastro de CNPJs e credenciais bancárias
+
+Guia específico com corpos, campos e ativação em
+https://zinix.com.br/api/cadastros/
+
+As credenciais completas atuais recebem `onboarding:read` e `onboarding:write`.
+O token usado na simulação também serve para o cadastro. A lista de CNPJs e as
+restrições de IP da chave são aplicadas a cada operação.
+
+```ts
+const { data: empresa } = await zinix.legalEntities.create({
+  cnpj: '11222333000181', legal_name: 'Empresa de exemplo',
+  trade_name: 'Loja de exemplo', email: 'contato@example.invalid',
+  address: { street: 'Rua de exemplo', city: 'São Paulo', state: 'SP', manager: 'Responsável de exemplo' },
+});
+const { data: campos } = await zinix.banks.configurationSchema('bradesco');
+const { data: banco } = await zinix.legalEntities.saveBank(empresa.id, 'bradesco', {
+  requested: true, configuration: { retorno_percentual: '2.5' },
+  secrets: { login: 'LOGIN_DO_BANCO', senha: 'SENHA_DO_BANCO' },
+});
+const { data: cadastro } = await zinix.legalEntities.get(empresa.id);
+await zinix.legalEntities.update(empresa.id, { phone: '11900000000' });
+```
+
+Dados ilustrativos. Os campos com `sensitive: true` do esquema são enviados em
+`secrets`. Os demais ficam em `configuration`. Valores omitidos ou strings
+vazias de credencial preservam o dado salvo. Para apagar um campo, envie
+`clear_secret_fields: ['senha']`. `clear_configuration_fields` remove campos
+comerciais/cadastrais específicos.
+
+O cadastro fica na mesma fila de ativação do portal. A equipe completa o vínculo
+bancário da loja. Acompanhe `activation` e `banks` em `legalEntities.get(id)`.
+`saveBank()` é uma solicitação de configuração e validação. O retorno inicial
+é `pending` com `enabled_for_simulation: false`. Um novo envio de credenciais
+idênticas preserva a validação de um banco ativo. Alterações efetivas de
+credencial reabrem a validação. Edições somente de retorno comercial preservam
+a validação.
+
+Repetir o POST de um CNPJ próprio com os mesmos campos retorna o mesmo UUID e
+HTTP 200. Um novo cadastro retorna HTTP 201. Dados diferentes para um CNPJ já
+cadastrado retornam 409 e devem ser atualizados por `update()`. A identidade
+CNPJ é fixa. Para inativar uma empresa adicional, envie `{ status: 'inactive' }`.
+O CNPJ principal pode ser escolhido com `{ is_primary: true }` antes da
+inativação do anterior.
+
+Chaves com uma lista explícita de UUIDs podem editar os CNPJs permitidos. A
+criação de novos CNPJs e a troca do principal usam uma chave de conta sem essa
+restrição. O cadastro de CNPJs limita-se a 100 por conta. Os dados da RR
+compartilhada são administrados pela conta proprietária.
+
+GET exige `onboarding:read`, o esquema de campos usa `catalog:read`, e as escritas
+usam `onboarding:write`. POST/PATCH/PUT compartilham o limite de escritas da chave.
+Respeite `Retry-After` e `X-RateLimit-*`. As operações de cadastro consomem zero
+créditos de simulação. O SDK realiza uma tentativa por chamada.
 
 ### Todos os bancos disponíveis e conexão por CNPJ
 

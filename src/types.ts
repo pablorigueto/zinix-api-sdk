@@ -7,6 +7,35 @@ export interface LegalEntity {
   is_primary: boolean; status: 'active' | 'inactive';
 }
 export interface Bank { code: string; name: string; status: string; enabled_for_simulation: boolean }
+export interface BankConfigurationField {
+  key: string; label: string; type: string; placeholder: string; sensitive: boolean; optional: boolean;
+}
+export interface BankConfigurationSchema { code: string; name: string; fields: BankConfigurationField[] }
+export interface LegalEntityAddress {
+  postal_code?: string; street?: string; number?: string; complement?: string;
+  district?: string; city?: string; state?: string; manager?: string;
+}
+export interface LegalEntityCreate {
+  cnpj: string; legal_name: string; trade_name?: string; state_registration?: string;
+  email?: string; phone?: string; address?: LegalEntityAddress | null; is_primary?: boolean;
+}
+export interface LegalEntityUpdate extends Omit<Partial<LegalEntityCreate>, 'cnpj'> { status?: 'active' | 'inactive' }
+export interface BankSettingsInput {
+  requested?: boolean; configuration?: Record<string, string>; secrets?: Record<string, string>;
+  clear_secret_fields?: string[]; clear_configuration_fields?: string[];
+}
+export interface BankSettings extends Bank {
+  id: string; environment: 'live' | 'sandbox'; requested: boolean;
+  configuration: Record<string, string>; has_secret: boolean;
+  configured_secret_fields: string[]; updated_at: string;
+}
+export interface LegalEntityDetails extends Omit<LegalEntityCreate, 'trade_name' | 'state_registration' | 'email' | 'phone'> {
+  id: string; status: 'active' | 'inactive'; is_primary: boolean;
+  trade_name: string | null; state_registration: string | null; email: string | null; phone: string | null;
+  address: LegalEntityAddress | null;
+  activation: { status: string; store_registered: boolean; banks_activated: boolean };
+  banks: BankSettings[];
+}
 export interface BankCatalogQuery { legal_entity_id?: string }
 export interface AvailableBank {
   code: string; name: string;
