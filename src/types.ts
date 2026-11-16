@@ -7,6 +7,13 @@ export interface LegalEntity {
   is_primary: boolean; status: 'active' | 'inactive';
 }
 export interface Bank { code: string; name: string; status: string; enabled_for_simulation: boolean }
+export interface BankCatalogQuery { legal_entity_id?: string }
+export interface AvailableBank {
+  code: string; name: string;
+  /** Connection fields are present when legal_entity_id is supplied. */
+  configured?: boolean; status?: 'not_configured' | 'pending' | 'validating' | 'active' | 'error' | 'disabled';
+  enabled_for_simulation?: boolean;
+}
 export interface BankHealth extends Bank {
   health: 'unknown' | 'available' | 'credential_error' | 'unavailable' | 'error';
   credential_status: 'unknown' | 'valid' | 'invalid'; message: string | null;

@@ -8,6 +8,24 @@ import { Zinix, ZinixApiError, ZinixNetworkError, ZinixTimeoutError, ZinixAbortE
 const ID = '00000000-0000-4000-8000-000000000001';
 const KEY = 'fake-api-key-for-offline-tests';
 
+test('bank catalog lists unconnected choices and CNPJ connection states', async () => {
+  const global = [{ code: 'bv', name: 'BV' }, { code: 'kuna', name: 'Kuna' }];
+  const selected = global.map((bank, i) => ({ ...bank, configured: i === 0, status: i === 0 ? 'active' : 'not_configured', enabled_for_simulation: i === 0 }));
+  const { sdk, calls } = client(response({ data: global }), response({ data: selected }));
+  assert.deepEqual((await sdk.banks.list()).data, global);
+  assert.deepEqual((await sdk.banks.list({ legal_entity_id: ID })).data, selected);
+  assert.ok(calls[0].url.endsWith('/v1/banks'));
+  assert.equal(new URL(calls[1].url).searchParams.get('legal_entity_id'), ID);
+  assert.throws(() => sdk.banks.list({ legal_entity_id: 'invalid' }), ZinixValidationError);
+  assert.equal(calls.length, 2);
+});
+
+test('bank catalog rejects malformed success without retry', async () => {
+  const { sdk, calls } = client(response({ data: {} }));
+  await assert.rejects(sdk.banks.list(), ZinixProtocolError);
+  assert.equal(calls.length, 1);
+});
+
 test('bank health lists persisted observations and history keeps pagination', async () => {
   const bank = { code: 'bv', health: 'credential_error', credential_status: 'invalid', simulation_id: ID };
   const page = { data: [{ id: ID, legal_entity_id: ID, status: 'failed' }], pagination: { limit: 10, has_more: true, next_cursor: ID }, request_id: ID };

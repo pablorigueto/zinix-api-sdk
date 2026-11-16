@@ -58,6 +58,12 @@ export class Zinix {
     this.#fetch = options.fetch ?? globalThis.fetch.bind(globalThis);
   }
 
+  readonly banks = {
+    list: (query: T.BankCatalogQuery = {}, options?: T.RequestOptions) => {
+      if (query.legal_entity_id !== undefined) uuid(query.legal_entity_id);
+      return this.#request<T.AvailableBank[]>('GET', this.#path('/banks', { legal_entity_id: query.legal_entity_id }), options, undefined, undefined, true);
+    },
+  };
   readonly legalEntities = {
     list: (options?: T.RequestOptions) => this.#request<T.LegalEntity[]>('GET', '/legal-entities', options, undefined, undefined, true),
     banks: (id: string, options?: T.RequestOptions) => this.#request<T.Bank[]>('GET', `/legal-entities/${uuid(id)}/banks`, options, undefined, undefined, true),
@@ -176,7 +182,7 @@ export class Zinix {
       }
       if (!record(decoded) || (unwrap && !('data' in decoded))) throw new ZinixProtocolError('Resposta JSON inesperada da API Zinix.');
       const data = unwrap ? decoded.data : decoded;
-      if ((path.startsWith('/legal-entities') || path.startsWith('/vehicles/')) && !Array.isArray(data)) throw new ZinixProtocolError('Lista esperada na resposta da API Zinix.');
+      if ((path.split('?')[0] === '/banks' || path.startsWith('/legal-entities') || path.startsWith('/vehicles/')) && !Array.isArray(data)) throw new ZinixProtocolError('Lista esperada na resposta da API Zinix.');
       const simulationPage = method === 'GET' && path.split('?')[0] === '/simulations';
       if (simulationPage && (!record(data) || !Array.isArray(data.data) || !record(data.pagination) || typeof data.pagination.has_more !== 'boolean' || !data.data.every(item => record(item) && typeof item.id === 'string' && UUID.test(item.id) && statuses.has(String(item.status))))) throw new ZinixProtocolError('Página de simulações inválida.');
       if (path.startsWith('/simulations') && !simulationPage && (!record(data) || typeof data.id !== 'string' || !UUID.test(data.id) || !statuses.has(String(data.status)))) throw new ZinixProtocolError('Resposta de simulação inválida.');

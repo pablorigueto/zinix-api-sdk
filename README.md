@@ -23,7 +23,7 @@ npm test
 npm pack
 
 # No backend consumidor, usando o arquivo gerado:
-npm install ../zinix-api-sdk/zinix-sdk-0.3.0.tgz
+npm install ../zinix-api-sdk/zinix-sdk-0.3.1.tgz
 ```
 
 ## Cliente
@@ -45,6 +45,26 @@ Cada método retorna `{ data, meta }`. Listas e consultas que a API envolve em
 `retryAfterMs`, ETag e limites de requisições, quando enviados pela API.
 
 ## Mais de um CNPJ na mesma integração
+
+### Todos os bancos disponíveis e conexão por CNPJ
+
+```ts
+const { data: catalogo } = await zinix.banks.list();
+const { data: bancosDaLoja } = await zinix.banks.list({ legal_entity_id: cnpjId });
+const habilitados = bancosDaLoja.filter(b => b.enabled_for_simulation);
+const disponiveisParaSolicitar = bancosDaLoja.filter(b => !b.configured || b.status === 'disabled');
+```
+
+`GET /v1/banks` retorna os 16 bancos do catálogo oficial com `code` e `name`.
+Com `?legal_entity_id=UUID`, cada item também contém `configured`, `status` e
+`enabled_for_simulation`. `not_configured` identifica um banco disponível que
+ainda pode ser solicitado pela loja. `pending` e `validating` indicam habilitação
+em andamento. `error` indica uma configuração com pendência. `disabled` indica
+uma conexão desativada. Os campos descrevem a configuração cadastrada do CNPJ.
+
+Exige `catalog:read`, usa o limite de leituras e consome zero créditos de
+simulação. A ativação segue o cadastro de CNPJs e Bancos e a habilitação pela
+equipe Zinix. Para diagnóstico salvo de credenciais, use `bankStatus()`.
 
 ### Histórico e situação dos bancos
 
