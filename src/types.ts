@@ -7,6 +7,24 @@ export interface LegalEntity {
   is_primary: boolean; status: 'active' | 'inactive';
 }
 export interface Bank { code: string; name: string; status: string; enabled_for_simulation: boolean }
+export interface BankHealth extends Bank {
+  health: 'unknown' | 'available' | 'credential_error' | 'unavailable' | 'error';
+  credential_status: 'unknown' | 'valid' | 'invalid'; message: string | null;
+  last_result_status: BankStatus | null; last_observed_at: string | null; simulation_id: string | null;
+}
+export interface SimulationListQuery {
+  legal_entity_id?: string; status?: SimulationStatus; from?: string; to?: string;
+  limit?: number; cursor?: string;
+}
+export interface SimulationSummary {
+  id: string; legal_entity_id: string; status: SimulationStatus;
+  created_at: string; updated_at: string; status_url: string;
+}
+export interface SimulationPage {
+  data: SimulationSummary[];
+  pagination: { limit: number; has_more: boolean; next_cursor: string | null };
+  request_id: string;
+}
 export interface CatalogItem { code: string; name: string }
 export interface BrandQuery { legal_entity_id: string; type: VehicleType }
 export interface ModelQuery extends BrandQuery { brand_code: string }

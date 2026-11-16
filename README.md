@@ -23,7 +23,7 @@ npm test
 npm pack
 
 # No backend consumidor, usando o arquivo gerado:
-npm install ../zinix-api-sdk/zinix-sdk-0.2.0.tgz
+npm install ../zinix-api-sdk/zinix-sdk-0.3.0.tgz
 ```
 
 ## Cliente
@@ -45,6 +45,43 @@ Cada método retorna `{ data, meta }`. Listas e consultas que a API envolve em
 `retryAfterMs`, ETag e limites de requisições, quando enviados pela API.
 
 ## Mais de um CNPJ na mesma integração
+
+### Histórico e situação dos bancos
+
+```ts
+const { data: bancos } = await zinix.legalEntities.bankStatus(lojas[0].id);
+const { data: pagina } = await zinix.simulations.list({
+  legal_entity_id: lojas[0].id,
+  from: '2026-11-01', to: '2026-11-30', limit: 50,
+});
+// pagina.data contém UUID, CNPJ, status, datas e status_url.
+// Enquanto has_more for true, repita os mesmos filtros com o próximo cursor.
+if (pagina.pagination.has_more) {
+  await zinix.simulations.list({
+    legal_entity_id: lojas[0].id, from: '2026-11-01', to: '2026-11-30',
+    limit: 50, cursor: pagina.pagination.next_cursor!,
+  });
+}
+```
+
+`GET /v1/simulations` exige `simulations:read`. Lista o histórico da conta no
+ambiente da chave, incluindo operações de outras chaves da mesma conta e
+respeitando a lista de CNPJs permitidos. Aceita `status`, datas inclusivas em
+America/Sao_Paulo e `limit` de 1 a 100, com padrão 20. Ordem de criação decrescente.
+Resultados e condições são obtidos com `simulations.get(uuid)`. Registros
+expirados continuam listáveis com os metadados preservados.
+
+`GET /v1/legal-entities/{id}/banks/status` exige `catalog:read` e inclui bancos
+pendentes ou desabilitados. `health` indica `unknown`, `available`,
+`credential_error`, `unavailable` ou `error`. Usa a configuração e a última
+observação persistida nas simulações desta conta, deste CNPJ e do contexto
+bancário atual. `last_observed_at` informa a idade do diagnóstico. Sem observação
+retida, retorna `unknown`. Uma recusa de crédito pode coexistir com `available`.
+O endpoint lê dados salvos e não executa uma nova validação nos bancos.
+O uso compartilhado da RR respeita a autorização e o histórico de cada conta.
+Ambas as consultas usam o limite de leituras e consomem zero créditos de simulação.
+
+### Escolha do CNPJ
 
 `legalEntities.list()` retorna todos os CNPJs ativos permitidos para a chave em
 `resultado.data`, inclusive os adicionais. Não filtre por `is_primary` nem use

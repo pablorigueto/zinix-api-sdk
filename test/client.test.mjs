@@ -7,6 +7,29 @@ import { Zinix, ZinixApiError, ZinixNetworkError, ZinixTimeoutError, ZinixAbortE
 
 const ID = '00000000-0000-4000-8000-000000000001';
 const KEY = 'fake-api-key-for-offline-tests';
+
+test('bank health lists persisted observations and history keeps pagination', async () => {
+  const bank = { code: 'bv', health: 'credential_error', credential_status: 'invalid', simulation_id: ID };
+  const page = { data: [{ id: ID, legal_entity_id: ID, status: 'failed' }], pagination: { limit: 10, has_more: true, next_cursor: ID }, request_id: ID };
+  const { sdk, calls } = client(response({ data: [bank] }), response(page));
+  assert.deepEqual((await sdk.legalEntities.bankStatus(ID)).data, [bank]);
+  assert.deepEqual((await sdk.simulations.list({ legal_entity_id: ID, status: 'failed', from: '2026-11-01', to: '2026-11-30', limit: 10, cursor: ID })).data, page);
+  assert.ok(calls[0].url.endsWith(`/legal-entities/${ID}/banks/status`));
+  const url = new URL(calls[1].url);
+  assert.equal(url.searchParams.get('limit'), '10');
+  assert.equal(url.searchParams.get('cursor'), ID);
+  assert.equal(url.searchParams.get('legal_entity_id'), ID);
+  assert.equal(calls[1].init.method, 'GET');
+});
+
+test('history validates filters and rejects malformed collection responses', async () => {
+  const { sdk, calls } = client(response({ id: ID, status: 'completed' }));
+  for (const query of [{ limit: 101 }, { limit: 0 }, { status: 'bad' }, { cursor: 'bad' }, { from: '2026-02-30' }, { from: '2026-11-30', to: '2026-11-01' }]) {
+    assert.throws(() => sdk.simulations.list(query), ZinixValidationError);
+  }
+  assert.equal(calls.length, 0);
+  await assert.rejects(sdk.simulations.list(), ZinixProtocolError);
+});
 const request = { legal_entity_id: ID, applicant: { document: '00000000000' },
   vehicle: { type: 'car' }, terms: { asset_value_cents: 1850000, down_payment_cents: 0, installments: [36, 48] } };
 const response = (body, status = 200, headers = {}) => Response.json(body, { status, headers });

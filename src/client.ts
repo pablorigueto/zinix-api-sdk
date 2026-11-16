@@ -61,6 +61,7 @@ export class Zinix {
   readonly legalEntities = {
     list: (options?: T.RequestOptions) => this.#request<T.LegalEntity[]>('GET', '/legal-entities', options, undefined, undefined, true),
     banks: (id: string, options?: T.RequestOptions) => this.#request<T.Bank[]>('GET', `/legal-entities/${uuid(id)}/banks`, options, undefined, undefined, true),
+    bankStatus: (id: string, options?: T.RequestOptions) => this.#request<T.BankHealth[]>('GET', `/legal-entities/${uuid(id)}/banks/status`, options, undefined, undefined, true),
   };
   readonly vehicles = {
     brands: (query: T.BrandQuery, options?: T.RequestOptions) => this.#catalog('/vehicles/brands', query, options),
@@ -68,6 +69,19 @@ export class Zinix {
     versions: (query: T.VersionQuery, options?: T.RequestOptions) => this.#catalog('/vehicles/versions', query, options),
   };
   readonly simulations = {
+    list: (query: T.SimulationListQuery = {}, options?: T.RequestOptions) => {
+      if (query.legal_entity_id !== undefined) uuid(query.legal_entity_id);
+      if (query.cursor !== undefined) uuid(query.cursor);
+      if (query.status !== undefined && !statuses.has(query.status)) throw new ZinixValidationError('Status inválido.');
+      if (query.limit !== undefined && (!Number.isInteger(query.limit) || query.limit < 1 || query.limit > 100)) throw new ZinixValidationError('limit deve estar entre 1 e 100.');
+      for (const date of [query.from, query.to]) {
+        if (date !== undefined && (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !Number.isFinite(Date.parse(date)) || new Date(date).toISOString().slice(0, 10) !== date)) throw new ZinixValidationError('Datas devem usar YYYY-MM-DD e existir no calendário.');
+      }
+      if (query.from && query.to && query.from > query.to) throw new ZinixValidationError('from deve ser anterior ou igual a to.');
+      return this.#request<T.SimulationPage>('GET', this.#path('/simulations', {
+        legal_entity_id: query.legal_entity_id, status: query.status, from: query.from, to: query.to, limit: query.limit, cursor: query.cursor,
+      }), options);
+    },
     create: (payload: T.SimulationRequest, options: T.CreateOptions): Promise<T.ZinixResponse<T.SimulationAccepted>> => {
       if (!options || !/^[A-Za-z0-9._:-]{8,128}$/.test(options.idempotencyKey)) throw new ZinixValidationError('idempotencyKey é obrigatória: 8–128 caracteres, letras, números, ponto, hífen, dois-pontos ou sublinhado.');
       uuid(payload.legal_entity_id);
@@ -163,7 +177,9 @@ export class Zinix {
       if (!record(decoded) || (unwrap && !('data' in decoded))) throw new ZinixProtocolError('Resposta JSON inesperada da API Zinix.');
       const data = unwrap ? decoded.data : decoded;
       if ((path.startsWith('/legal-entities') || path.startsWith('/vehicles/')) && !Array.isArray(data)) throw new ZinixProtocolError('Lista esperada na resposta da API Zinix.');
-      if (path.startsWith('/simulations') && (!record(data) || typeof data.id !== 'string' || !UUID.test(data.id) || !statuses.has(String(data.status)))) throw new ZinixProtocolError('Resposta de simulação inválida.');
+      const simulationPage = method === 'GET' && path.split('?')[0] === '/simulations';
+      if (simulationPage && (!record(data) || !Array.isArray(data.data) || !record(data.pagination) || typeof data.pagination.has_more !== 'boolean' || !data.data.every(item => record(item) && typeof item.id === 'string' && UUID.test(item.id) && statuses.has(String(item.status))))) throw new ZinixProtocolError('Página de simulações inválida.');
+      if (path.startsWith('/simulations') && !simulationPage && (!record(data) || typeof data.id !== 'string' || !UUID.test(data.id) || !statuses.has(String(data.status)))) throw new ZinixProtocolError('Resposta de simulação inválida.');
       return { data: data as R, meta };
     } finally {
       clearTimeout(timer); options.signal?.removeEventListener('abort', abort);
