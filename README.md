@@ -312,6 +312,13 @@ e `error`. Bancos podem ter ofertas para alguns prazos e falhas para outros.
 - Não invente parcelas nem anuncie aprovação quando `conditions` estiver vazio.
 - `partial` pode conter ofertas válidas; mostre também as pendências/falhas.
 
+O código `customer_phone_incomplete` em `results[].issues` identifica um celular
+incompleto no cadastro do comprador. O C6 exige DDD e número de celular de nove
+dígitos. Confira `applicant.phone` com o comprador e envie uma nova simulação
+com outra `Idempotency-Key` após a correção. A condição fica como `failed` e as
+ofertas válidas dos demais bancos continuam disponíveis. Quando todos os bancos
+falham, `error.code: bank_results_failed` orienta a leitura de `results[].issues`.
+
 ### CET, retorno e proteção financeira (opcional, SDK 0.2.0)
 
 O formato padrão de `get(uuid)` e `wait(uuid)` permanece inalterado. Para receber

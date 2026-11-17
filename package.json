@@ -1,6 +1,6 @@
 {
   "name": "@zinix/sdk",
-  "version": "0.4.1",
+  "version": "0.4.2",
   "description": "SDK TypeScript server-side para a API de simulações da Zinix",
   "license": "MIT",
   "repository": {

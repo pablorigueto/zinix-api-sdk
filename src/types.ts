@@ -118,7 +118,8 @@ export interface FinancialDetails {
   include_financial_protection_insurance: boolean | null;
 }
 export interface BankIssue {
-  code: string; message: string; status: 'rejected' | 'failed' | 'unavailable';
+  /** customer_phone_incomplete identifies applicant.phone requiring a complete cellphone. */
+  code: string; message: string; status: 'rejected' | 'failed' | 'unavailable' | 'timed_out';
   installments: number; down_payment_cents: number | null;
 }
 export interface SimulationError {

@@ -130,6 +130,20 @@ test('GET preserves all offers, entries, issues and metadata', async () => {
   assert.deepEqual(r.data, data); assert.equal(r.meta.etag, 'etag-1'); assert.equal(r.meta.rateLimit.remaining, 28);
 });
 
+test('incomplete cellphone remains an actionable bank issue alongside valid offers', async () => {
+  const data = simulation();
+  data.status = 'partial';
+  const issue = { code: 'customer_phone_incomplete', status: 'failed', installments: 36,
+    down_payment_cents: 2000000, message: 'Corrija applicant.phone com DDD e número de celular de nove dígitos.' };
+  data.results.push({ bank: 'c6', status: 'failed', conditions: [], issues: [issue] });
+  const { sdk, calls } = client(response(data));
+  const result = await sdk.simulations.get(ID);
+  assert.deepEqual(result.data.results.at(-1).issues, [issue]);
+  assert.deepEqual(result.data.results[0].conditions, data.results[0].conditions);
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].init.method, 'GET');
+});
+
 test('financial details are opt-in and preserve null, zero, false and bank reference', async () => {
   const data = simulation();
   const financial = { interest_annually: 24.46, cet_monthly: 2.23, cet_annually: 30.31,
