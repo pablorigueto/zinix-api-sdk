@@ -281,6 +281,17 @@ erros são entregues ao chamador. O SDK não segue `status_url` externo nem redi
 normalmente: resultado bancário não é exceção HTTP. Uma consulta posterior com
 `get(uuid)` lê o mesmo resultado enquanto disponível, sem criar nova simulação.
 
+`partial` é um resultado final estável, com ofertas válidas e falhas técnicas ou
+pendências encerradas por prazo. O arquivamento no painel preserva esse resultado.
+O processamento geral pode continuar em `processing` enquanto bancos individuais
+já aparecem como `completed` ou `rejected`.
+
+A janela interna padrão é de 180 segundos desde a criação, com uma última leitura
+ao encerrar o prazo. O agendamento do worker e a duração dessa leitura podem
+postergar a disponibilização do estado final. Se `wait()` lançar
+`ZinixPollTimeoutError`, persista `simulationId` e retome `get(uuid)` em segundo
+plano a cada 20 segundos. O limite de espera do SDK mantém a operação no servidor.
+
 **Em sites/serverless, não mantenha uma requisição do visitante aberta por três
 minutos:** faça um POST curto, persista a associação usuário→UUID e use GETs curtos
 no backend. `wait()` é indicado para jobs/processos que suportem essa duração.

@@ -156,7 +156,7 @@ export interface SimulationGetOptions extends RequestOptions { include?: 'financ
 export interface CreateOptions extends RequestOptions { idempotencyKey: string }
 export interface PollOptions extends SimulationGetOptions {
   signal?: AbortSignal;
-  /** 1..180000 ms; the server's polling contract caps the window at three minutes. */
+  /** 1..180000 ms per wait call. A client timeout preserves the server operation and UUID. */
   timeoutMs?: number;
   /** At least 20000 ms. Retry-After can increase this. */
   intervalMs?: number;
