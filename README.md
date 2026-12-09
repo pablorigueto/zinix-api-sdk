@@ -162,7 +162,7 @@ Ambas as consultas usam o limite de leituras e consomem zero créditos de simula
 `resultado.data`, inclusive os adicionais. Não filtre por `is_primary` nem use
 sempre `lojas[0]`: `is_primary` é uma indicação cadastral, não uma restrição para
 simular. O CNPJ aparece mascarado; vincule cada loja ao seu UUID `id`, não tente
-comparar `cnpj_masked` com um CNPJ completo ou com o código privado da Credere.
+comparar `cnpj_masked` com um CNPJ completo ou com o código interno da loja.
 
 ```ts
 const { data: lojas } = await zinix.legalEntities.list();
