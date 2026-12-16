@@ -1,7 +1,7 @@
 {
   "name": "@zinix/sdk",
-  "version": "0.4.2",
-  "description": "SDK TypeScript server-side para a API de simulações da Zinix",
+  "version": "0.5.0",
+  "description": "SDK TypeScript para simulações e recebimento de leads do CRM Zinix",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -16,6 +16,10 @@
     "node": ">=22"
   },
   "exports": {
+    "./crm": {
+      "types": "./dist/crm.d.ts",
+      "import": "./dist/crm.js"
+    },
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
@@ -25,6 +29,8 @@
   "files": [
     "dist",
     "src",
+    "CRM.md",
+    "examples/crm.mjs",
     "README.md",
     "LICENSE"
   ],

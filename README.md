@@ -1,5 +1,9 @@
 # Zinix SDK — TypeScript
 
+## CRM e webhooks de leads
+
+O módulo `@zinix/sdk/crm` verifica eventos assinados de OLX, Na Pista e Mobiauto no servidor. Veja o [guia de recebimento](./CRM.md) e o [exemplo local](./examples/crm.mjs). O import principal continua disponível para simulações.
+
 Cliente server-side para a API pública de simulações da Zinix. TypeScript e
 JavaScript ESM, Node.js 22+, sem dependências de runtime.
 
