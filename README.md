@@ -414,3 +414,26 @@ O escopo npm `@zinix` precisa estar sob seu controle antes de `npm publish`.
 Referências: [API Zinix](https://zinix.com.br/api/),
 [fetch no Node.js](https://nodejs.org/api/globals.html#fetch),
 [Route Handlers Next.js](https://nextjs.org/docs/app/getting-started/route-handlers).
+
+### Preferências comerciais por banco e loja
+
+Use o UUID da loja e o código do banco. Consulte as opções disponíveis com
+`zinix.banks.configurationSchema('safra')`. As preferências passam a valer nas
+próximas simulações daquele banco.
+
+```ts
+await zinix.legalEntities.saveBank(legalEntityId, 'safra', {
+  configuration: {
+    retorno_nivel: 'R5',
+    quota_preference: 'min',
+    include_financial_protection_insurance: true,
+    include_asset_insurance: false,
+    include_capitalization_bond: false,
+  },
+});
+```
+
+Os campos de produtos aceitam booleanos. A preferência de parcela aceita
+`min` ou `max`. Em uma integração já ativa, gravar somente preferências
+comerciais preserva as credenciais. Para voltar a usar o padrão da loja,
+envie `clear_configuration_fields: ['include_asset_insurance']`, por exemplo.

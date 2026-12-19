@@ -9,6 +9,7 @@ export interface LegalEntity {
 export interface Bank { code: string; name: string; status: string; enabled_for_simulation: boolean }
 export interface BankConfigurationField {
   key: string; label: string; type: string; placeholder: string; sensitive: boolean; optional: boolean;
+  commercial?: boolean; options?: { value: string; label: string }[];
 }
 export interface BankConfigurationSchema { code: string; name: string; fields: BankConfigurationField[] }
 export interface LegalEntityAddress {
@@ -21,7 +22,7 @@ export interface LegalEntityCreate {
 }
 export interface LegalEntityUpdate extends Omit<Partial<LegalEntityCreate>, 'cnpj'> { status?: 'active' | 'inactive' }
 export interface BankSettingsInput {
-  requested?: boolean; configuration?: Record<string, string>; secrets?: Record<string, string>;
+  requested?: boolean; configuration?: Record<string, string | boolean>; secrets?: Record<string, string>;
   clear_secret_fields?: string[]; clear_configuration_fields?: string[];
 }
 export interface BankSettings extends Bank {
